@@ -16,14 +16,17 @@ Imager::Imager(QWidget *parent)
     connect(ui->scanButton, &QPushButton::clicked, this, &Imager::scanButtonClicked);
     connect(ui->deviceList, &QListWidget::itemDoubleClicked,
             this, &Imager::connectToDevice);
+    connect(ui->redSlider, &QSlider::sliderMoved, this, &Imager::setRed);
+    connect(ui->greenSlider, &QSlider::sliderMoved, this, &Imager::setGreen);
+    connect(ui->blueSlider, &QSlider::sliderMoved, this, &Imager::setBlue);
+
 
     qRegisterMetaType<QBluetoothDeviceInfo>();
 
     x = 0;
     y = 0;
-    previous = -1;
 
-    img = new QImage(188, 120, QImage::Format_RGB16);
+    img = new QImage(188, 120, QImage::Format_Grayscale8);
     img->fill(Qt::white);
 
     ui->imageLabel->setPixmap(QPixmap::fromImage(*img));
@@ -39,7 +42,7 @@ void Imager::scanButtonClicked(){
     discoveryAgent->start();
     ui->scanButton->setEnabled(false);
 
-    QTimer::singleShot(5000, this, [this]() {
+    QTimer::singleShot(10000, this, [this]() {
         ui->scanButton->setEnabled(true);
         discoveryAgent->stop();
     });
@@ -56,6 +59,19 @@ void Imager::deviceDiscovered(const QBluetoothDeviceInfo &info){
 void Imager::scanFinished() {
     return;
 }
+
+void Imager::setRed(int position) {
+    ui->redLabel->setText(QString::number(position));
+}
+
+void Imager::setGreen(int position) {
+    ui->greenLabel->setText(QString::number(position));
+}
+
+void Imager::setBlue(int position) {
+    ui->blueLabel->setText(QString::number(position));
+}
+
 
 void Imager::connectToDevice(QListWidgetItem *item)
 {
@@ -131,26 +147,39 @@ void Imager::connectToDevice(QListWidgetItem *item)
                     // qDebug() << "Recv from" << c.uuid().toString()
                     // << ":" << value.toHex(' ').toUpper();
 
-                    if(value.size() % 2){
-                        previous = value[value.size() - 1];
-                    }
+                    int oldSize = cache.size();
+                    cache.resize(oldSize + value.size());
+                    memcpy(cache.data() + oldSize, value.constData(), value.size());
 
-                    auto data = bytesToUint16(value, true);
+                    auto it = std::search(cache.begin(), cache.end(),
+                                          header.begin(), header.end());
 
+                    if (it != cache.end()) {
+                        int index = std::distance(cache.begin(), it);
 
-                    for(quint16 &pix : data){
-                        img->setPixel(x, y, pix);
-                        x += 1;
-                        if(x >= IMAGE_WIDTH){
-                            x = 0;
-                            y++;
+                        if(cache.size() >= 1 + IMAGE_WIDTH * IMAGE_HEIGHT + index){
+                            qDebug() << "Found at index:" << index;
+                            for(int i = index + 1;i < 1 + IMAGE_WIDTH * IMAGE_HEIGHT + index;i++){
+                                img->setPixel(x, y, cache[i]);
+                                x += 1;
+                                if(x >= IMAGE_WIDTH){
+                                    x = 0;
+                                    y++;
+                                }
+                                if(y >= IMAGE_HEIGHT){
+                                    y = 0;
+                                    QPixmap pix = QPixmap::fromImage(*img);
+                                    ui->imageLabel->setPixmap(pix.scaled(ui->imageLabel->size(),
+                                                                    Qt::IgnoreAspectRatio,  // 不保持比例，直接拉伸填充
+                                                                    Qt::SmoothTransformation)); // 平滑缩放
+                                }
+                            }
+                            cache.erase(cache.begin(), cache.begin() + index + 1 + IMAGE_WIDTH * IMAGE_HEIGHT);
                         }
-                        if(y >= IMAGE_HEIGHT){
-                            y = 0;
-                            ui->imageLabel->setPixmap(QPixmap::fromImage(*img));
-                        }
                     }
-
+                    else{
+                        cache.clear();
+                    }
                 });
 
         // 开始发现 service 内部的 characteristic
@@ -159,28 +188,4 @@ void Imager::connectToDevice(QListWidgetItem *item)
 
     controller->connectToDevice();
 
-}
-
-QVector<quint16> bytesToUint16(const QByteArray &data, bool bigEndian)
-{
-    QVector<quint16> result;
-
-    int n = data.size() / 2;
-    result.reserve(n);
-
-    for (int i = 0; i < n; ++i) {
-        quint8 high = static_cast<quint8>(data[2*i]);
-        quint8 low  = static_cast<quint8>(data[2*i + 1]);
-        quint16 value;
-
-        if (bigEndian) {
-            value = (high << 8) | low;
-        } else {
-            value = (low << 8) | high;
-        }
-
-        result.append(value);
-    }
-
-    return result;
 }

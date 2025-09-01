@@ -10,7 +10,9 @@
 #include <QMessageBox>
 #include <QTimer>
 #include <QListWidgetItem>
+#include <QVector>
 #include <QImage>
+#include <QSlider>
 
 #define     IMAGE_WIDTH     188
 #define     IMAGE_HEIGHT    120
@@ -34,14 +36,16 @@ private slots:
     void deviceDiscovered(const QBluetoothDeviceInfo &info);
     void scanFinished();
     void connectToDevice(QListWidgetItem *item);
+    void setRed(int position);
+    void setGreen(int position);
+    void setBlue(int position);
 
 private:
     Ui::Imager *ui;
     QBluetoothDeviceDiscoveryAgent *discoveryAgent;
     QImage *img;
     int x, y;
-    int previous;
+    QVector<quint8> cache;
+    const QVector<quint8> header = {0xFF};
 };
-
-QVector<quint16> bytesToUint16(const QByteArray &data, bool bigEndian = true);
 #endif // IMAGER_H
