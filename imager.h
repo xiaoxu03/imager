@@ -13,6 +13,7 @@
 #include <QVector>
 #include <QImage>
 #include <QSlider>
+#include <QDir>
 
 #define     IMAGE_WIDTH     188
 #define     IMAGE_HEIGHT    120
@@ -33,12 +34,10 @@ public:
 
 private slots:
     void scanButtonClicked();
+    void saveButtonClicked();
     void deviceDiscovered(const QBluetoothDeviceInfo &info);
     void scanFinished();
     void connectToDevice(QListWidgetItem *item);
-    void setRed(int position);
-    void setGreen(int position);
-    void setBlue(int position);
 
 private:
     Ui::Imager *ui;
@@ -47,5 +46,7 @@ private:
     int x, y;
     QVector<quint8> cache;
     const QVector<quint8> header = {0xFF};
+    bool save;
+    int serial;
 };
 #endif // IMAGER_H

@@ -16,9 +16,7 @@ Imager::Imager(QWidget *parent)
     connect(ui->scanButton, &QPushButton::clicked, this, &Imager::scanButtonClicked);
     connect(ui->deviceList, &QListWidget::itemDoubleClicked,
             this, &Imager::connectToDevice);
-    connect(ui->redSlider, &QSlider::sliderMoved, this, &Imager::setRed);
-    connect(ui->greenSlider, &QSlider::sliderMoved, this, &Imager::setGreen);
-    connect(ui->blueSlider, &QSlider::sliderMoved, this, &Imager::setBlue);
+    connect(ui->saveButton, &QPushButton::clicked, this, &Imager::saveButtonClicked);
 
 
     qRegisterMetaType<QBluetoothDeviceInfo>();
@@ -26,10 +24,16 @@ Imager::Imager(QWidget *parent)
     x = 0;
     y = 0;
 
-    img = new QImage(188, 120, QImage::Format_Grayscale8);
+    save = false;
+    serial = 1;
+
+    img = new QImage(188, 120, QImage::Format_RGB888);
     img->fill(Qt::white);
 
-    ui->imageLabel->setPixmap(QPixmap::fromImage(*img));
+    QPixmap pix = QPixmap::fromImage(*img);
+    ui->imageLabel->setPixmap(pix.scaled(ui->imageLabel->size(),
+                                         Qt::IgnoreAspectRatio,  // 不保持比例，直接拉伸填充
+                                         Qt::SmoothTransformation)); // 平滑缩放
 }
 
 Imager::~Imager()
@@ -48,6 +52,13 @@ void Imager::scanButtonClicked(){
     });
 }
 
+void Imager::saveButtonClicked(){
+    ui->saveButton->setDisabled(true);
+    QMessageBox::information(this, "保存图像","开始保存图像");
+    save = true;
+    serial = 1;
+}
+
 void Imager::deviceDiscovered(const QBluetoothDeviceInfo &info){
     QString label = QString("%1 (%2)")
     .arg(info.name().isEmpty() ? QStringLiteral("Unknown") : info.name(), info.address().toString());
@@ -59,19 +70,6 @@ void Imager::deviceDiscovered(const QBluetoothDeviceInfo &info){
 void Imager::scanFinished() {
     return;
 }
-
-void Imager::setRed(int position) {
-    ui->redLabel->setText(QString::number(position));
-}
-
-void Imager::setGreen(int position) {
-    ui->greenLabel->setText(QString::number(position));
-}
-
-void Imager::setBlue(int position) {
-    ui->blueLabel->setText(QString::number(position));
-}
-
 
 void Imager::connectToDevice(QListWidgetItem *item)
 {
@@ -160,7 +158,16 @@ void Imager::connectToDevice(QListWidgetItem *item)
                         if(cache.size() >= 1 + IMAGE_WIDTH * IMAGE_HEIGHT + index){
                             qDebug() << "Found at index:" << index;
                             for(int i = index + 1;i < 1 + IMAGE_WIDTH * IMAGE_HEIGHT + index;i++){
-                                img->setPixel(x, y, cache[i]);
+                                quint8 gray = cache[i];
+                                if(ui->binaryCheckBox->isChecked()){
+                                    if(gray >= ui->binarySpinBox->value()){
+                                        img->setPixel(x, y, qRgb(255, 255, 255));
+                                    }else{
+                                        img->setPixel(x, y, qRgb(0, 0, 0));
+                                    }
+                                }else{
+                                    img->setPixel(x, y, qRgb(gray, gray, gray));
+                                }
                                 x += 1;
                                 if(x >= IMAGE_WIDTH){
                                     x = 0;
@@ -169,9 +176,13 @@ void Imager::connectToDevice(QListWidgetItem *item)
                                 if(y >= IMAGE_HEIGHT){
                                     y = 0;
                                     QPixmap pix = QPixmap::fromImage(*img);
+                                    if(save){
+                                        img->save(QString::number(serial++) + ".jpg");
+                                    }
                                     ui->imageLabel->setPixmap(pix.scaled(ui->imageLabel->size(),
                                                                     Qt::IgnoreAspectRatio,  // 不保持比例，直接拉伸填充
                                                                     Qt::SmoothTransformation)); // 平滑缩放
+
                                 }
                             }
                             cache.erase(cache.begin(), cache.begin() + index + 1 + IMAGE_WIDTH * IMAGE_HEIGHT);
