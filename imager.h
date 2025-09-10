@@ -3,6 +3,8 @@
 
 #include <QMainWindow>
 #include <QBluetoothDeviceDiscoveryAgent>
+#include <QSerialPortInfo>
+#include <QSerialPort>
 #include <QBluetoothDeviceInfo>
 #include <QBluetoothLocalDevice>
 #include <QLowEnergyController>
@@ -14,6 +16,14 @@
 #include <QImage>
 #include <QSlider>
 #include <QDir>
+#include <QProcess>
+#include <QFileInfo>
+#include <QJsonParseError>
+#include <QJsonDocument>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QPainter>
+#include <QPen>
 
 #define     IMAGE_WIDTH     188
 #define     IMAGE_HEIGHT    120
@@ -38,6 +48,7 @@ private slots:
     void deviceDiscovered(const QBluetoothDeviceInfo &info);
     void scanFinished();
     void connectToDevice(QListWidgetItem *item);
+    void detectButtonClicked();
 
 private:
     Ui::Imager *ui;
@@ -48,5 +59,8 @@ private:
     const QVector<quint8> header = {0xFF, 0xFF, 0xFF};
     bool save;
     int serial;
+    QSerialPort *serialPort;
+
+    void parsePythonOutput(const QString &output);
 };
 #endif // IMAGER_H
