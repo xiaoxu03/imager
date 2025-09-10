@@ -89,10 +89,12 @@ void Imager::connectToDevice(QListWidgetItem *item)
                                  QString("已连接到设备: %1").arg(info.name()));
         controller->discoverServices();
     });
+
     connect(controller, &QLowEnergyController::disconnected, this, [=](){
         QMessageBox::warning(this, "断开连接", "设备已断开");
         controller->deleteLater();
     });
+
     connect(controller, &QLowEnergyController::errorOccurred,
             this, [=](QLowEnergyController::Error error){
                 QMessageBox::critical(this, "错误",
@@ -132,19 +134,11 @@ void Imager::connectToDevice(QListWidgetItem *item)
                 if (cccd.isValid()) {
                     service->writeDescriptor(cccd, QByteArray::fromHex("0100")); // 打开通知
                 }
-
-                // // 发送一条数据（举例）
-                // QByteArray tx = QByteArray::fromHex("01 02 03 04");
-                // service->writeCharacteristic(ch, tx, QLowEnergyService::WriteWithoutResponse);
-
             }
         });
 
         connect(service, &QLowEnergyService::characteristicChanged,
                 this, [=](const QLowEnergyCharacteristic &c, const QByteArray &value) {
-                    // qDebug() << "Recv from" << c.uuid().toString()
-                    // << ":" << value.toHex(' ').toUpper();
-
                     int oldSize = cache.size();
                     cache.resize(oldSize + value.size());
                     memcpy(cache.data() + oldSize, value.constData(), value.size());
@@ -155,9 +149,9 @@ void Imager::connectToDevice(QListWidgetItem *item)
                     if (it != cache.end()) {
                         int index = std::distance(cache.begin(), it);
 
-                        if(cache.size() >= 1 + IMAGE_WIDTH * IMAGE_HEIGHT + index){
+                        if(cache.size() >= header.size() + IMAGE_WIDTH * IMAGE_HEIGHT + index){
                             qDebug() << "Found at index:" << index;
-                            for(int i = index + 1;i < 1 + IMAGE_WIDTH * IMAGE_HEIGHT + index;i++){
+                            for(int i = index + header.size();i < header.size() + IMAGE_WIDTH * IMAGE_HEIGHT + index;i++){
                                 quint8 gray = cache[i];
                                 if(ui->binaryCheckBox->isChecked()){
                                     if(gray >= ui->binarySpinBox->value()){
@@ -185,7 +179,7 @@ void Imager::connectToDevice(QListWidgetItem *item)
 
                                 }
                             }
-                            cache.erase(cache.begin(), cache.begin() + index + 1 + IMAGE_WIDTH * IMAGE_HEIGHT);
+                            cache.erase(cache.begin(), cache.begin() + index + header.size() + IMAGE_WIDTH * IMAGE_HEIGHT);
                         }
                     }
                     else{

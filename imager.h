@@ -45,7 +45,7 @@ private:
     QImage *img;
     int x, y;
     QVector<quint8> cache;
-    const QVector<quint8> header = {0xFF};
+    const QVector<quint8> header = {0xFF, 0xFF, 0xFF};
     bool save;
     int serial;
 };
